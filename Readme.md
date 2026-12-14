@@ -1,270 +1,143 @@
-# VideoTube - Backend-Focused Video-Sharing Platform
+# VideoTube: Backend-Focused Video-Sharing Platform
 
-A backend-focused REST API for a video-sharing platform built with **Node.js, Express.js, MongoDB, Mongoose, Redis, JWT, Multer, and Cloudinary**. It provides authentication, email verification, Redis-backed rate limiting, media uploads, video publishing, social interactions, playlists, subscriptions, watch history, creator dashboard data, and MongoDB aggregation queries.
+VideoTube is a full-stack video-sharing platform with a focus on backend engineering. Built using **Node.js, Express.js, MongoDB, Redis, and React**, it includes **40+ REST API endpoints** for authentication, video management, social interactions, playlists, and creator analytics.
 
-## Live Demo & Resources
+The project focuses on API design, authentication and authorization, database aggregation, Redis-backed rate limiting, and performance testing under concurrent load.
 
-- **Live Frontend:** [Open VideoTube](https://videotube-ojjt.onrender.com/)
-- **Live Backend:** [Open API Server](https://video-platform-backend-z1p6.onrender.com/)
-- **API Base URL:** [`https://video-platform-backend-z1p6.onrender.com/api/v1`](https://video-platform-backend-z1p6.onrender.com/api/v1)
-- **API Documentation:** [Explore the Postman API Docs](https://documenter.getpostman.com/view/54475238/2sBYHQ23Go)
-- **Postman Collection:** [Import the collection from this repository](./postman/video-backend.postman_collection.json)
+## Live Demo & API Documentation
 
-> **Deployment note:** The backend is hosted on Render's free tier. After a period of inactivity, the first request may take about a minute while the service wakes up.
+- [Live Frontend](https://videotube-ojjt.onrender.com/)
+- [Live Backend](https://video-platform-backend-z1p6.onrender.com/)
+- [API Documentation: Postman](https://documenter.getpostman.com/view/54475238/2sBYHQ23Go)
+- [Postman Collection](./postman/video-backend.postman_collection.json)
 
-## Backend Features
+> Hosted on Render's free tier. The first request after inactivity may take around 60 seconds due to cold starts.
 
-### Authentication & Account Management
+## Features
 
-- Registration and login with JWT-based access and refresh token handling.
-- Protected routes and logout/session handling.
-- Password updates and secure password hashing with bcrypt.
-- Account details, avatar, and cover image updates.
-- Public channel/profile details and user watch history.
-- Email verification using Redis-backed, time-limited OTPs and Resend for email delivery.
+### Authentication & Authorization
 
-> **Email verification status:** The verification flow is implemented. End-to-end testing with arbitrary recipient addresses is pending because a verified sending domain has not yet been configured with Resend.
+- JWT-based authentication using access and refresh tokens, with protected routes and HTTP-only cookies.
+- Password hashing with bcrypt, session management, and logout.
+- Resource ownership checks for protected update and delete operations.
+- User registration, profile management, password updates, and channel information.
+- Email verification using Redis-backed 6-digit OTPs with a 5-minute TTL and Resend for email delivery.
 
-### Rate Limiting & API Protection
+> Email verification is implemented. Testing delivery to arbitrary email addresses is pending verification of a Resend sending domain.
 
-Implemented a custom **Redis-backed Sliding Window Log rate limiter** to prevent excessive API requests and protect endpoints from abuse.
+### Redis-Based API Rate Limiting
 
-- **Global limit:** 100 requests per IP per rolling 60 seconds across `/api/v1`.
-- **Users route limit:** 7 requests per IP per rolling 60 seconds across `/api/v1/users`. Both global and users-specific limits apply to these routes.
-- **How it works:** Redis Sorted Sets store request timestamps. A Lua script removes expired entries, counts recent requests, and records allowed requests atomically. Requests exceeding the limit receive `429 Too Many Requests`.
-- **Why this algorithm?** Unlike a fixed-window counter, it tracks requests over a continuously moving time window, helping prevent sudden bursts around window boundaries.
+Implemented a custom **Sliding Window Log** rate limiter using Redis Sorted Sets and atomic Lua scripting.
 
-**Further Reading:** [ByteByteGo — Design a Rate Limiter](https://bytebytego.com/courses/system-design-interview/design-a-rate-limiter)
+- Global limit: 100 requests per IP per rolling 60 seconds.
+- Users-route limit: 7 requests per IP per rolling 60 seconds (in addition to the global limit).
+- Uses `ZREMRANGEBYSCORE`, `ZCARD`, and `ZADD` to remove expired entries, count requests, and record allowed requests in a single atomic operation.
+- Prevents race conditions within the rate-limiting operation and fixed-window boundary bursts.
+- Returns HTTP `429 Too Many Requests` when the limit is exceeded.
 
-### Video & Media APIs
+### Video & Media Management
 
-- Upload videos and thumbnails using Multer for incoming file handling and Cloudinary for cloud media storage.
-- Retrieve individual videos and query the video feed.
-- Search videos and configure pagination and sorting with query parameters such as `query`, `page`, `limit`, `sortBy`, and `sortType`.
-- Update video metadata, delete videos, and toggle a video's published status.
+- Video, thumbnail, avatar, and cover-image uploads using Multer and Cloudinary.
+- Video publishing, metadata updates, deletion, and publish-status toggling.
+- Video feed with server-side pagination, search, and dynamic sorting.
+- Video view tracking and user watch history.
 
-### Social & Community APIs
+### Social & Community Features
 
-- Create, retrieve, update, and delete video comments.
-- Toggle likes on videos, comments, and tweets; retrieve liked videos.
-- Create, update, and delete tweets, and retrieve tweets by user.
-- Subscribe to channels and retrieve channel/subscriber relationships.
-- Create and manage playlists, add or remove videos, and retrieve playlists by user.
+- CRUD operations for comments, tweets, and playlists.
+- Like and unlike videos, comments, and tweets.
+- Channel subscriptions, subscriber lists, and subscribed channels.
+- Playlist management, including adding and removing videos.
 
-### Creator Dashboard & Data Aggregation
+### Database & Creator Analytics
 
-- Retrieve channel statistics and channel video data through dashboard endpoints.
-- Use MongoDB aggregation pipelines for channel-related information and watch-history queries.
-- Model relationships between users, videos, comments, likes, playlists, subscriptions, tweets, and watch history.
+- MongoDB data modeling and schema design using Mongoose.
+- Multi-stage aggregation pipelines using operators such as `$lookup`, `$match`, `$project`, and `$size` to retrieve related data.
+- Creator dashboard with total views, videos, and likes, alongside channel information.
+- Aggregated channel profiles and watch-history queries.
 
-### Maintainable API Structure
+### Backend Architecture
 
-- Modular separation of routes, controllers, middleware, models, utilities, and database configuration.
-- Health-check endpoint for basic deployment/service verification.
-- A reusable Postman collection and published API documentation for endpoint exploration and testing.
+- 40+ REST API endpoints organized into modular Express routers, controllers, models, middleware, and utilities.
+- Reusable authentication, file-upload, and rate-limiting middleware.
+- Centralized error handling and consistent API responses using `ApiError`, `ApiResponse`, and `asyncHandler`.
+- Health-check endpoint, environment-based configuration, and interactive Postman documentation.
 
-## API Endpoint Reference
+## Performance & Load Testing (Grafana k6)
 
-All paths below are **relative to the API base URL**:
-```text
-https://video-platform-backend-z1p6.onrender.com/api/v1
-```
-For example, `GET /videos/:videoId` becomes `GET https://video-platform-backend-z1p6.onrender.com/api/v1/videos/:videoId`.
+Load-tested the application locally against MongoDB Atlas using a 90-second ramping workload (0 → 20 → 50 → 100 virtual users), reaching 100 peak concurrent virtual users (VUs).
 
-### Health Check
+The rate-limit thresholds were temporarily raised to avoid throttling the benchmark traffic while keeping the Redis Lua rate-limiting middleware active.
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/healthcheck` | Check the API service |
+| Metric | Result |
+| --- | ---: |
+| Peak concurrent virtual users | 100 |
+| Total HTTP requests | 5,421 |
+| Average throughput | 59.44 req/s |
+| HTTP request failure rate | 0.00% |
+| Checks passed | 5,420 / 5,420 |
 
-### Users & Authentication
+### Endpoint Latency
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/users/register` | Register an account; supports avatar and cover image uploads |
-| `POST` | `/users/login` | Authenticate a user |
-| `POST` | `/users/logout` | Log out the current user |
-| `POST` | `/users/refresh-token` | Refresh authentication tokens |
-| `GET` | `/users/current-user` | Retrieve the current authenticated user |
-| `POST` | `/users/change-password` | Change the current user's password |
-| `PATCH` | `/users/update-account` | Update account details |
-| `GET` | `/users/history` | Retrieve watch history |
-| `GET` | `/users/c/:username` | Retrieve public channel/profile information by username |
-| `PATCH` | `/users/update-avatar` | Update the profile avatar |
-| `PATCH` | `/users/cover-image` | Update the channel cover image |
+| Endpoint | Median (p50) | Average | p95 |
+| --- | ---: | ---: | ---: |
+| `GET /api/v1/healthcheck` | 16.14 ms | 31.91 ms | 100.85 ms |
+| `GET /api/v1/videos/` | 880.52 ms | 663.67 ms | 1,785.45 ms |
+| `GET /api/v1/users/history` | 910.24 ms | 655.62 ms | 1,101.66 ms |
+| `GET /api/v1/dashboard/stats` | 966.89 ms | 844.81 ms | 1,967.72 ms |
 
-### Email Verification
+### Performance Findings
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/email-verification/emailsend` | Send a 6-digit verification code to the supplied email address |
-| `POST` | `/email-verification/emailverify` | Verify the email using the supplied code |
+The health-check endpoint maintained a median response time of 16.14 ms during the test, including the Redis rate-limiting middleware and without a MongoDB query.
 
-Both endpoints are relative to the API base URL. The verification code expires after 5 minutes; a successful verification status is stored in Redis for 10 minutes.
+Database-backed endpoints had higher response times, indicating that remote database access and aggregation queries are areas worth profiling and optimizing. The next planned improvement is Redis response caching for frequently accessed data, followed by comparative load testing.
 
-**Send verification code** — `POST /email-verification/emailsend`
-```json
-{
-  "email": "user@example.com"
-}
-```
-
-**Verify email** — `POST /email-verification/emailverify`
-```json
-{
-  "email": "user@example.com",
-  "verificationCode": "123456"
-}
-```
-
-### Videos
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/videos/` | List videos; supports pagination, search, and sorting query parameters |
-| `POST` | `/videos/` | Upload and publish a video with a thumbnail |
-| `GET` | `/videos/:videoId` | Retrieve a video by ID |
-| `PATCH` | `/videos/:videoId` | Update video metadata |
-| `DELETE` | `/videos/:videoId` | Delete a video |
-| `PATCH` | `/videos/toggle/publish/:videoId` | Toggle a video's published status |
-
-Example feed request:
-```http
-GET /videos/?page=1&limit=5&query=javascript&sortBy=createdAt&sortType=desc
-```
-The upload endpoint accepts `multipart/form-data` with `title`, `description`, `videoFile`, and `thumbnail` fields.
-
-### Comments
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/comments/:videoId` | Retrieve comments for a video |
-| `POST` | `/comments/:videoId` | Add a comment to a video |
-| `PATCH` | `/comments/c/:commentId` | Update a comment |
-| `DELETE` | `/comments/c/:commentId` | Delete a comment |
-
-### Playlists
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/playlist/` | Create a playlist |
-| `GET` | `/playlist/:playlistId` | Retrieve a playlist by ID |
-| `PATCH` | `/playlist/:playlistId` | Update playlist details |
-| `DELETE` | `/playlist/:playlistId` | Delete a playlist |
-| `PATCH` | `/playlist/add/:videoId/:playlistId` | Add a video to a playlist |
-| `PATCH` | `/playlist/remove/:videoId/:playlistId` | Remove a video from a playlist |
-| `GET` | `/playlist/user/:userId` | Retrieve a user's playlists |
-
-### Creator Dashboard
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/dashboard/stats` | Retrieve channel statistics |
-| `GET` | `/dashboard/videos` | Retrieve videos for the channel dashboard |
-
-### Likes
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/likes/toggle/v/:videoId` | Toggle a video like |
-| `POST` | `/likes/toggle/c/:commentId` | Toggle a comment like |
-| `POST` | `/likes/toggle/t/:tweetId` | Toggle a tweet like |
-| `GET` | `/likes/videos` | Retrieve videos liked by the current user |
-
-### Tweets
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `POST` | `/tweets/` | Create a tweet/social post |
-| `GET` | `/tweets/user/:userId` | Retrieve tweets for a user |
-| `PATCH` | `/tweets/:tweetId` | Update a tweet |
-| `DELETE` | `/tweets/:tweetId` | Delete a tweet |
-
-### Subscriptions
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/subscriptions/c/:channelId` | Retrieve subscriptions for a channel |
-| `POST` | `/subscriptions/c/:channelId` | Toggle subscription to a channel |
-| `GET` | `/subscriptions/u/:subscriberId` | Retrieve channels subscribed to by a user |
-
-> **Authentication note:** Some endpoints require an authenticated session, and some operations require valid resource IDs. Check the [Postman API documentation](https://documenter.getpostman.com/view/54475238/2sBYHQ23Go) for request bodies, upload fields, and endpoint-specific requirements.
-
-## API Documentation & Testing
-
-Use the published documentation or import the collection to try the API requests.
-
-- **[View API Documentation](https://documenter.getpostman.com/view/54475238/2sBYHQ23Go)** — Browse endpoint descriptions, request parameters, and configurations.
-- **[Download Postman Collection](./postman/video-backend.postman_collection.json)** — Import the JSON collection into Postman.
-
-### Getting Started with Postman
-
-1. Download the Postman collection from the link above.
-2. Import the JSON file into Postman.
-3. Set the `server` collection variable to `https://video-platform-backend-z1p6.onrender.com/api/v1`.
-4. Register or log in with your own test account before testing protected endpoints.
-5. Supply the required IDs, request bodies, and files for individual requests.
-
-Some requests require valid user, video, comment, playlist, or tweet IDs. File-upload requests need the appropriate `multipart/form-data` fields.
+These results represent the tested workload and environment, not production capacity. The latency figures are measured across the test, not exclusively at peak concurrency.
 
 ## Tech Stack
 
 | Category | Technologies |
-|---|---|
-| Runtime & API | Node.js, Express.js |
-| Database & ODM | MongoDB, Mongoose |
-| Authentication & Security | JSON Web Tokens (JWT), bcrypt |
-| File Processing & Media | Multer, Cloudinary |
-| Email Delivery | Resend |
-| Rate Limiting & Shared State | Redis, Sliding Window Log |
+| --- | --- |
+| Backend | Node.js, Express.js |
+| Database & ODM | MongoDB, MongoDB Atlas, Mongoose |
+| Rate Limiting & OTP | Redis, ioredis, Lua scripting |
+| Authentication | JWT, bcrypt |
+| Media & Email | Multer, Cloudinary, Resend |
 | Frontend | React, Vite, Tailwind CSS |
-| API Testing & Developer Tools | Postman, Git, GitHub, Nodemon, Prettier |
-| Deployment | Render |
+| API & Performance Testing | Postman, Grafana k6 |
+| Deployment & Development | Render, Docker Compose, Git, GitHub |
 
 ## Project Structure
+
 ```text
 video-platform-backend/
 ├── src/
-│   ├── controllers/
-│   ├── middlewares/
-│   ├── models/
-│   ├── routes/
-│   ├── utils/
-│   ├── db/
+│   ├── controllers/    
+│   ├── middlewares/  
+│   ├── models/    
+│   ├── routes/   
+│   ├── utils/          
+│   ├── db/        
 │   ├── app.js
-│   ├── index.js
-│   └── constants.js
-├── frontend/
-│   └── render.yaml
-├── postman/
-│   └── video-backend.postman_collection.json
+│   └── index.js
+├── frontend/    
+├── postman/        
 ├── docker-compose.yml
-├── package.json
-└── Readme.md
+└── package.json
 ```
+
 ## Local Setup
 
-### Prerequisites
+Clone the repository and install dependencies:
 
-- Node.js and npm
-- A MongoDB connection string
-- A Cloudinary account and API credentials
-- A Redis instance and connection URL
-- A Resend account and API key for email verification
-
-### 1. Clone the repository
 ```bash
 git clone https://github.com/krishnaraipuria/video-platform-backend.git
-
 cd video-platform-backend
-```
-### 2. Install dependencies
-```bash
 npm install
 ```
-### 3. Configure environment variables
 
-Create a `.env` file in the project root and set the values for your local environment:
+Create a `.env` file in the project root:
+
 ```env
 PORT=8000
 MONGODB_URI=your_mongodb_connection_string
@@ -279,18 +152,22 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 REDIS_URL=your_redis_connection_url
 RESEND_API_KEY=your_resend_key
 ```
-Replace the placeholders with your own values. Never commit your `.env` file or expose credentials in the repository.
 
-### 4. Start the backend
+Start the backend:
+
 ```bash
 npm run dev
 ```
-The server starts on the port configured in your environment.
 
-## Frontend & UI Design
+## Frontend
 
-The frontend is built with **React, Vite, and Tailwind CSS**, using the [YouTube UI Clone Design from Figma Community](https://www.figma.com/design/mUE4mzxkNjauvVl0jKThbZ/YouTube-UI-Clone-Design--Community-?t=52qqHqHG73EpiFzT-0) as the UI design reference.
+The frontend is built with React, Vite, and Tailwind CSS.
+
+[UI Design Reference-Figma Community](https://www.figma.com/design/mUE4mzxkNjauvVl0jKThbZ/YouTube-UI-Clone-Design--Community-?t=52qqHqHG73EpiFzT-0)
 
 ## Future Improvements
 
-Planned backend improvements include Redis-based caching, automated rate-limiter tests, and further performance and scalability work.
+- Redis response caching with cache invalidation.
+- Automated API and rate-limiter tests.
+- Database query profiling and aggregation optimization.
+- Comparative k6 benchmarks after performance improvements.

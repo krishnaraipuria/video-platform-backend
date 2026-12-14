@@ -117,4 +117,8 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
+#some testing files
+load-test.js
+results.json
+
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Node
